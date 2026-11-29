@@ -1,6 +1,6 @@
 // 오프라인 지원. 네트워크 우선, 실패하면 마지막으로 받아둔 파일, 그것도 없으면 안내 문구.
 // 절대 빈 응답을 돌려주지 않는다 (빈 응답이면 홈 화면 앱이 하얀 화면으로 멈춘다).
-const CACHE = 'sched-cal-v4';
+const CACHE = 'sched-cal-v5';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(ASSETS.map(a => c.add(a).catch(() => {})))));
