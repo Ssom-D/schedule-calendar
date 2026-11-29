@@ -248,6 +248,14 @@ mark{background:transparent;color:var(--accent);font-weight:700}
 .wxgrid button.on span{color:var(--accent-deep)}
 .wxgrid button.none em{font-size:16px;font-weight:600;color:var(--muted);line-height:31px}
 
+/* 드라이브 백업 */
+.cloudbox{background:var(--surface2);border-radius:14px;padding:12px 14px;margin-top:8px}
+.cloudbox .st{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;line-height:1.45}
+.cloudbox .st i{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+.cloudbox .st i.ok{background:var(--c-green)} .cloudbox .st i.warn{background:var(--warn)} .cloudbox .st i.bad{background:var(--neg)}
+.cloudbox .row2{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.cloudbox .input{background:var(--surface)}
+
 /* 검색 */
 .search{display:flex;align-items:center;gap:8px;margin:6px 0 0;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:0 10px 0 12px;min-height:46px}
 .search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
@@ -803,7 +811,7 @@ function migrate(d){
   sortE(d); return d;
 }
 function sortE(d){ d.events.sort((a,b)=>a.start<b.start?-1:a.start>b.start?1:(a.time||'').localeCompare(b.time||'')) }
-function save(){ sortE(S); try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('저장하지 못했어요. 저장 공간을 확인해 주세요')} }
+function save(skipCloud){ sortE(S); try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('저장하지 못했어요. 저장 공간을 확인해 주세요')} if(!skipCloud) cloudQueue() }
 function loadView(){ try{ const v=JSON.parse(localStorage.getItem(KEY+'.view')); if(v&&/^\d{4}-\d{2}$/.test(v.month)){ if(!isDate(v.sel)) v.sel=today(); if(!isDate(v.week)) v.week=mondayOf(today()); if(!isDate(v.day)) v.day=today(); if(!['week','daily'].includes(v.tab)) v.tab='cal'; return v } }catch(e){} return {month:today().slice(0,7),sel:today(),week:mondayOf(today()),day:today(),tab:'cal'} }
 function saveView(){ try{localStorage.setItem(KEY+'.view',JSON.stringify(V))}catch(e){} }
 // 처음 열면 예시 일정과 예시 기록을 넣어 어떻게 보이는지 보여준다. 전부 sample 표시가 있어 한 번에 지울 수 있다
@@ -1339,6 +1347,19 @@ function weekPicker(){
 }
 
 /* 설정 */
+function cloudField(){
+  const c=cloudCfg(); if(!c.key) c.key=genKey();
+  const st=!c.url?['','주소를 넣으면 저장할 때마다 자동으로 보내요']:!c.auto?['warn','자동 백업이 꺼져 있어요. "지금 보내기"로 수동 전송은 돼요']:c.pending?['warn',`보낼 변경이 있어요${c.last?' · 마지막 전송 '+fmtWhen(c.last):''}`]:c.last?['ok',`마지막 전송 ${fmtWhen(c.last)}`]:['','아직 보낸 적이 없어요'];
+  return `<div class="field"><span class="k">구글 드라이브 자동 백업</span>
+    <div class="cloudbox">
+      <div class="st"><i class="${st[0]}"></i><span>${esc(st[1])}</span></div>
+      <div class="toggle" style="padding:10px 0 6px;border-top:0"><div><div class="l" style="font-size:14px">저장할 때마다 자동으로 보내기</div></div><button type="button" class="switch ${c.auto?'on':''}" id="cloudSw" role="switch" aria-checked="${c.auto}" aria-label="자동 백업"></button></div>
+      <input class="input mono" name="cloudUrl" value="${esc(c.url)}" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:6px;font-size:13px">
+      <input class="input mono" name="cloudKey" value="${esc(c.key)}" placeholder="비밀키" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:6px;font-size:13px" aria-label="비밀키">
+      <div class="row2"><button type="button" class="btn sm" id="cloudPush">지금 보내기</button><button type="button" class="btn sm" id="cloudCheck">연결 확인</button><button type="button" class="btn sm ghost" id="cloudPull">드라이브에서 불러오기</button></div>
+    </div>
+    <div class="hint">script.google.com에 사용법.md의 스크립트를 붙여넣고 웹 앱으로 배포한 주소를 넣어요. 비밀키는 스크립트의 SECRET과 똑같아야 해요. 저장은 응답을 못 읽어서 "연결 확인"으로 드라이브 파일 시각을 보면 돼요. 홈 화면 앱(GitHub Pages)에서만 동작해요.</div></div>`;
+}
 function settingsSheet(){
   const s=S.settings;
   const krow=k=>`<div class="krow" data-id="${esc(k.id)}"><span class="grip" data-grip aria-label="끌어서 순서 바꾸기">${I.grip}</span><input class="input ic" data-k="icon" value="${esc(k.icon)}" maxlength="8" aria-label="아이콘" inputmode="text"><input class="input" data-k="name" value="${esc(k.name)}" maxlength="12" placeholder="이름" aria-label="종류 이름"><button type="button" class="x" data-del aria-label="이 종류 지우기">${I.x}</button></div>`;
@@ -1347,6 +1368,7 @@ function settingsSheet(){
     <div class="toggle" style="margin-top:14px"><div><div class="l">공휴일 표시</div><div class="h">설날·추석·대체공휴일까지 2030년분이 들어 있어요</div></div><button type="button" class="switch ${s.holidays?'on':''}" id="holSw" role="switch" aria-checked="${s.holidays}" aria-label="공휴일 표시"></button></div>
     <div class="toggle"><div><div class="l">달력을 월요일부터</div><div class="h">끄면 일요일이 첫 칸이에요. 주간 탭은 항상 월요일부터예요</div></div><button type="button" class="switch ${s.weekStart===1?'on':''}" id="wsSw" role="switch" aria-checked="${s.weekStart===1}" aria-label="달력을 월요일부터"></button></div>
     <div class="field"><span class="k">일간 질문 목록 (${Object.keys(s.questions).length}/366일)</span><textarea class="input qimport" id="qText" rows="4" placeholder="한 줄에 질문 하나씩 붙여넣기&#10;예) 1월 1일 올해 꼭 해보고 싶은 것은?&#10;날짜 없이 1월 1일부터 순서대로 365줄(또는 366줄)을 넣어도 돼요"></textarea><div class="inline" style="margin-top:8px"><button type="button" class="btn sm" id="qLoad">불러오기</button><button type="button" class="btn sm ghost" id="qReset">기본 질문으로 되돌리기</button><button type="button" class="btn sm ghost" id="qClear">질문 전체 지우기</button></div><div class="hint">기본 질문 365개가 들어 있어요. 한 날짜만 고칠 땐 일간 탭의 연필을, 여러 날을 바꿀 땐 여기 붙여넣기를 써요. 같은 날짜가 이미 있으면 새 질문으로 바뀌고 답은 그대로 남아요. "되돌리기"는 고친 질문을 모두 기본으로 바꿔요.</div></div>
+    ${cloudField()}
     ${field('화면 테마',`<select class="input" name="theme"><option value="system"${s.theme==='system'?' selected':''}>기기 설정 따라가기</option><option value="light"${s.theme==='light'?' selected':''}>라이트</option><option value="dark"${s.theme==='dark'?' selected':''}>다크</option></select>`)}
     ${field('전체 삭제',`<button type="button" class="btn sm danger" id="wipeBtn">모든 일정·기록·답 지우기</button>`,'백업하지 않았다면 복구할 수 없어요. 종류와 질문 설정은 남아요.')}
     <div class="hint" style="margin-top:14px">일정 ${S.events.length}개 · 한 줄 기록 ${Object.keys(S.notes).length}개 · 일간 답 ${Object.keys(S.answers).length}개 · 날씨 ${Object.keys(S.weather).length}일 · 데이터는 이 기기 안에만 저장돼요.<br>저장 공간 사용 ${storageUse()} (브라우저 한도 약 5MB)</div>`;
@@ -1354,6 +1376,7 @@ function settingsSheet(){
     const rows=[...f.querySelectorAll('.krow')]; const kinds=[];
     for(const r of rows){ const name=r.querySelector('[data-k=name]').value.trim().slice(0,12); const icon=firstGrapheme(r.querySelector('[data-k=icon]').value)||'📌'; if(!name){ r.querySelector('[data-k=name]').focus(); return toast('종류 이름을 입력해 주세요') } kinds.push({id:r.dataset.id,icon,name}) }
     const ids=new Set(kinds.map(k=>k.id)); let reset=0; for(const e of S.events) if(e.kind&&!ids.has(e.kind)){ e.kind=''; reset++ }
+    const c=cloudCfg(); const nu=f.cloudUrl.value.trim(), nk=f.cloudKey.value.trim(); const changed=nu!==c.url||nk!==c.key; c.url=nu; c.key=nk||c.key; if(changed&&nu){ c.pending=true; c.last='' }
     S.settings.kinds=kinds; S.settings.theme=f.theme.value; save(); closeSheet(); render(); toast(reset?`저장했어요. 일정 ${reset}개가 일반으로 바뀌었어요`:'저장했어요');
   }});
   const kl=form.querySelector('#klist');
@@ -1376,6 +1399,11 @@ function settingsSheet(){
   form.querySelector('#qLoad').addEventListener('click',()=>{ const {out,dated,seq}=parseQuestions(form.querySelector('#qText').value); if(!dated) return toast('읽을 수 있는 줄이 없어요. 한 줄에 질문 하나씩 넣어 주세요'); Object.assign(S.settings.questions,out); save(); form.querySelector('#qText').value=''; form.querySelector('.field .k').textContent; toast(`질문 ${dated}개를 넣었어요${seq&&seq!==365&&seq!==366&&dated<seq?` (날짜 없는 ${seq}줄은 1월 1일부터 순서대로)`:''}`); closeSheet(); settingsSheet() });
   const qr=form.querySelector('#qReset'); qr.addEventListener('click',()=>{ if(!qr.dataset.armed){qr.dataset.armed='1';qr.textContent='정말 기본으로';return} S.settings.questions=Object.assign({},DEF_QUESTIONS); S.settings.questionsSeeded=true; save(); toast('기본 질문 365개로 되돌렸어요. 답은 남아 있어요'); closeSheet(); settingsSheet() });
   const qc=form.querySelector('#qClear'); qc.addEventListener('click',()=>{ if(!qc.dataset.armed){qc.dataset.armed='1';qc.textContent='정말 전체 지우기';return} S.settings.questions={}; S.settings.questionsSeeded=true; save(); toast('질문을 모두 지웠어요. 답은 남아 있어요. 되돌리기로 기본 질문을 다시 넣을 수 있어요'); closeSheet(); settingsSheet() });
+  const readCloud=()=>{ const c=cloudCfg(); c.url=form.cloudUrl.value.trim(); if(form.cloudKey.value.trim()) c.key=form.cloudKey.value.trim(); return c };
+  const csw=form.querySelector('#cloudSw'); csw.addEventListener('click',()=>{ const c=cloudCfg(); c.auto=!c.auto; csw.classList.toggle('on',c.auto); csw.setAttribute('aria-checked',c.auto); save(true); if(c.auto&&c.url) cloudQueue() });
+  form.querySelector('#cloudPush').addEventListener('click',async()=>{ readCloud(); save(true); const ok=await cloudPush(true); if(ok){ closeSheet(); settingsSheet() } });
+  form.querySelector('#cloudCheck').addEventListener('click',async()=>{ readCloud(); save(true); await cloudCheck() });
+  const cp=form.querySelector('#cloudPull'); cp.addEventListener('click',async()=>{ readCloud(); save(true); if(!cp.dataset.armed){ cp.dataset.armed='1'; cp.textContent='정말 덮어쓰기'; toast('이 폰의 내용이 드라이브 백업으로 바뀌어요. 한 번 더 누르면 진행해요'); setTimeout(()=>{ if(cp.isConnected){ delete cp.dataset.armed; cp.textContent='드라이브에서 불러오기' } },4000); return } await cloudPull() });
   const hs=form.querySelector('#holSw'), ws=form.querySelector('#wsSw');
   hs.addEventListener('click',()=>{ S.settings.holidays=!S.settings.holidays; hs.classList.toggle('on',S.settings.holidays); hs.setAttribute('aria-checked',S.settings.holidays); save(); render() });
   ws.addEventListener('click',()=>{ S.settings.weekStart=S.settings.weekStart===1?0:1; ws.classList.toggle('on',S.settings.weekStart===1); ws.setAttribute('aria-checked',S.settings.weekStart===1); save(); render() });
@@ -1387,13 +1415,18 @@ function storageUse(){ let chars=0; try{ chars=JSON.stringify(S).length }catch(e
 function applyTheme(){ const th=S.settings.theme; if(th==='light'||th==='dark') document.documentElement.setAttribute('data-theme',th); else document.documentElement.removeAttribute('data-theme') }
 
 /* 백업 */
-function backupSheet(){
+function exportData(){
   const notes={}; for(const [d,v] of Object.entries(S.notes)) if(!S.sampleNotes.includes(d)) notes[d]=v;
   const answers={}; for(const [d,v] of Object.entries(S.answers)) if(!S.sampleAnswers.includes(d)) answers[d]=v;
-  const json=JSON.stringify({app:'sched-cal',version:3,exportedAt:new Date().toISOString(),settings:S.settings,events:S.events.filter(e=>!e.sample),notes,answers,weather:S.weather});
+  return {app:'sched-cal',version:3,exportedAt:new Date().toISOString(),settings:S.settings,events:S.events.filter(e=>!e.sample),notes,answers,weather:S.weather};
+}
+function backupSheet(){
+  const data=exportData(), notes=data.notes, answers=data.answers;
+  const json=JSON.stringify(data);
   const fname=`일정달력-${today()}.json`;
-  const nEv=S.events.filter(e=>!e.sample).length, nNote=Object.keys(notes).length, nAns=Object.keys(answers).length;
-  const body=`<div class="small muted">데이터는 이 폰의 브라우저 안에만 있어요. 폰을 바꾸거나 브라우저 데이터를 지우면 사라지니 가끔 백업해 두세요. 폰에서는 "파일로 공유"가 제일 편해요. AirDrop이나 카카오톡 나에게 보내기, iCloud Drive로 보낼 수 있어요.</div>
+  const nEv=data.events.length, nNote=Object.keys(notes).length, nAns=Object.keys(answers).length;
+  const c=cloudCfg();
+  const body=`${c.url?`<div class="infobox" style="margin-top:0">구글 드라이브 자동 백업이 켜져 있어요. ${c.last?'마지막 전송 '+esc(fmtWhen(c.last)):'아직 보낸 적이 없어요'}${c.pending?' · 보낼 변경이 있어요':''}. 설정에서 "지금 보내기"나 "불러오기"를 할 수 있어요.</div>`:''}<div class="small muted">데이터는 이 폰의 브라우저 안에만 있어요. 폰을 바꾸거나 브라우저 데이터를 지우면 사라지니 가끔 백업해 두세요. 폰에서는 "파일로 공유"가 제일 편해요. AirDrop이나 카카오톡 나에게 보내기, iCloud Drive로 보낼 수 있어요.</div>
   ${field('내보내기',`<div class="inline"><button type="button" class="btn sm primary" id="shareBtn">파일로 공유</button><button type="button" class="btn sm" id="copyBtn">전체 복사</button><button type="button" class="btn sm ghost" id="dlBtn">파일로 저장</button></div><textarea class="input mono" id="exportBox" readonly rows="3" style="margin-top:8px">${esc(json)}</textarea>`,`일정 ${nEv}개 · 기록 ${nNote}개 · 일간 답 ${nAns}개 · 종류·질문 설정 포함 · ${Math.max(1,Math.round(json.length/1024))}KB · ${esc(fname)}`)}
   ${field('가져오기',`<div class="inline"><label class="btn sm" style="cursor:pointer">파일 불러오기<input type="file" id="importFile" accept=".json,application/json,text/plain" hidden></label></div><textarea class="input mono" id="importBox" rows="3" placeholder="또는 백업해 둔 내용을 붙여넣기" style="margin-top:8px"></textarea><div class="inline" style="margin-top:8px"><button type="button" class="btn sm" id="mergeBtn">합치기</button><button type="button" class="btn sm danger" id="replaceBtn">전체 덮어쓰기</button></div>`,'파일을 고르거나 붙여넣은 뒤 합치기 또는 덮어쓰기를 눌러요. 합치기는 이미 있는 일정·기록은 건너뛰고 새것만 추가해요')}`;
   const form=openSheet('백업',body,{submitLabel:'닫기',onSubmit:()=>closeSheet()});
@@ -1406,6 +1439,39 @@ function backupSheet(){
   form.querySelector('#mergeBtn').addEventListener('click',()=>{ const d=parseIn(); if(!d) return; let n=0,m=0; for(const k of d.settings.kinds) if(!S.settings.kinds.some(x=>x.id===k.id)) S.settings.kinds.push(k); for(const e of d.events){ if(S.events.some(x=>x.id===e.id)) continue; S.events.push(e); n++ } for(const [k,v] of Object.entries(d.notes)){ if(S.notes[k]) continue; S.notes[k]=v; m++ } let a=0; for(const [k,v] of Object.entries(d.answers)){ if(S.answers[k]) continue; S.answers[k]=v; a++ } for(const [k,v] of Object.entries(d.weather)) if(!S.weather[k]) S.weather[k]=v; for(const [k,v] of Object.entries(d.settings.questions)) if(!S.settings.questions[k]) S.settings.questions[k]=v; save(); closeSheet(); render(); toast(`일정 ${n}개, 기록 ${m}개, 답 ${a}개를 가져왔어요`) });
   const rb=form.querySelector('#replaceBtn'); rb.addEventListener('click',()=>{ if(!rb.dataset.armed){rb.dataset.armed='1';rb.textContent='정말 덮어쓰기';return} const d=parseIn(); if(!d) return; d.settings=Object.assign({},S.settings,d.settings||{}); S=d; save(); closeSheet(); render(); toast('덮어썼어요') });
 }
+
+/* ====================== 구글 드라이브 자동 백업 (Apps Script) ====================== */
+// 저장할 때마다 몇 초 모았다가 스크립트 주소로 전체 데이터를 보낸다. 응답은 읽을 수 없어서(no-cors) 성공 여부는 "연결 확인"으로 본다
+const cloudCfg=()=>{ if(!S.settings.cloud||typeof S.settings.cloud!=='object') S.settings.cloud={url:'',key:'',auto:true,last:'',pending:false}; return S.settings.cloud };
+const PENDING_KEY=KEY+'.cloudPending';
+let cloudTimer=null, cloudBusy=false;
+function fmtWhen(iso){ const d=new Date(iso); if(isNaN(d)) return ''; const t=new Date(); const same=d.toDateString()===t.toDateString(); return (same?'오늘 ':`${d.getMonth()+1}.${d.getDate()} `)+pad(d.getHours())+':'+pad(d.getMinutes()) }
+function cloudQueue(){ const c=cloudCfg(); if(!c.url||!c.auto) return; c.pending=true; try{localStorage.setItem(PENDING_KEY,'1')}catch(e){} clearTimeout(cloudTimer); cloudTimer=setTimeout(()=>cloudPush(false),2500) }
+async function cloudPush(manual){
+  const c=cloudCfg(); if(!c.url){ if(manual) toast('먼저 스크립트 주소를 넣어 주세요'); return false }
+  if(!navigator.onLine){ if(manual) toast('인터넷 연결이 없어요. 연결되면 자동으로 보내요'); return false }
+  if(cloudBusy){ cloudQueue(); return false } cloudBusy=true;
+  try{
+    await fetch(c.url,{method:'POST',mode:'no-cors',cache:'no-store',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:c.key,data:exportData()})});
+    c.last=new Date().toISOString(); c.pending=false; try{localStorage.removeItem(PENDING_KEY)}catch(e){} save(true);
+    if(manual) toast('드라이브로 보냈어요'); return true;
+  }catch(e){ if(manual) toast('보내지 못했어요. 주소를 확인해 주세요'); return false }
+  finally{ cloudBusy=false }
+}
+// 읽기는 JSONP(스크립트 태그)로: 스크립트가 callback(...) 형태로 돌려준다
+function cloudFetch(action){ const c=cloudCfg(); return new Promise((res,rej)=>{ if(!c.url) return rej(new Error('nourl')); if(!navigator.onLine) return rej(new Error('offline'));
+  const cb='__cloudCb'+Date.now()+Math.floor(Math.random()*1e4); const sc=document.createElement('script');
+  const tm=setTimeout(()=>{ cleanup(); rej(new Error('timeout')) },25000);
+  function cleanup(){ clearTimeout(tm); try{ delete window[cb] }catch(e){ window[cb]=undefined } sc.remove() }
+  window[cb]=d=>{ cleanup(); res(d) }; sc.onerror=()=>{ cleanup(); rej(new Error('load')) };
+  sc.src=c.url+(c.url.includes('?')?'&':'?')+'action='+encodeURIComponent(action)+'&key='+encodeURIComponent(c.key)+'&callback='+cb+'&_='+Date.now(); document.head.appendChild(sc) }) }
+function cloudErrMsg(e){ const m=e&&e.message||''; return m==='offline'?'인터넷 연결이 없어요':m==='timeout'?'응답이 없어요. 배포 상태와 "모든 사용자" 권한을 확인해 주세요':m==='nourl'?'먼저 스크립트 주소를 넣어 주세요':'연결하지 못했어요. 주소를 확인해 주세요' }
+async function cloudCheck(){ try{ const r=await cloudFetch('ping'); if(!r||!r.ok){ if(r&&r.error==='key') toast('비밀키가 스크립트와 달라요'); else toast('스크립트가 오류를 돌려줬어요'); return null } toast(r.savedAt?`연결됐어요. 드라이브 파일: ${fmtWhen(r.savedAt)} 저장됨`:'연결됐어요. 아직 드라이브에 파일이 없어요'); return r }catch(e){ toast(cloudErrMsg(e)); return null } }
+async function cloudPull(){ try{ const r=await cloudFetch('get'); if(!r||!r.ok){ toast(r&&r.error==='key'?'비밀키가 스크립트와 달라요':r&&r.error==='nofile'?'드라이브에 아직 백업 파일이 없어요':'불러오지 못했어요'); return false }
+  const d=migrate(r.data); const keep=Object.assign({},cloudCfg()); d.settings=Object.assign({},S.settings,d.settings||{}); d.settings.cloud=keep; d.settings.cloud.last=keep.last||r.savedAt||''; d.settings.cloud.pending=false; S=d; save(true); try{localStorage.removeItem(PENDING_KEY)}catch(e){} closeSheet(); render(); toast(`드라이브(${fmtWhen(r.savedAt)})에서 불러왔어요`); return true }catch(e){ toast(cloudErrMsg(e)); return false } }
+function genKey(){ const a='abcdefghjkmnpqrstuvwxyz23456789'; let k=''; for(let i=0;i<16;i++) k+=a[Math.floor(Math.random()*a.length)]; return k }
+window.addEventListener('online',()=>{ if(cloudCfg().pending) cloudQueue() });
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&cloudCfg().pending) cloudQueue() });
 
 /* ====================== 토스트 ====================== */
 let toastTimer=null;
@@ -1462,6 +1528,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
 S=load(); if(!S){ S=seed(); try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){} }
 V=loadView();
 render();
+try{ if(localStorage.getItem(PENDING_KEY)&&cloudCfg().url) cloudQueue() }catch(e){}
 if('serviceWorker' in navigator){ try{ navigator.serviceWorker.register('sw.js').catch(()=>{}) }catch(e){} }
 </script>
 </body>
