@@ -368,7 +368,8 @@ select.input{background-image:linear-gradient(45deg,transparent 50%,var(--muted)
 
 /* 토스트 */
 #toastRoot{position:fixed;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;justify-content:center;pointer-events:none;z-index:40}
-.toast{background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:13.5px;font-weight:500;box-shadow:var(--shadow);animation:fade .15s ease;max-width:86vw;text-align:center}
+.toast{background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:13.5px;font-weight:500;box-shadow:var(--shadow);animation:fade .15s ease;max-width:86vw;text-align:center;pointer-events:auto}
+.toast button{color:var(--accent);font-weight:700;margin-left:10px;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -395,6 +396,7 @@ select.input{background-image:linear-gradient(45deg,transparent 50%,var(--muted)
 <script>
 /* ====================== 저장 ====================== */
 const KEY='sched-cal.v1';
+const APP_VERSION='2026.11.29b'; // 설정 맨 아래에 보여서 폰이 새 버전을 받았는지 확인할 수 있다
 const COLORS=[['green','숲'],['teal','민트'],['blue','바다'],['sky','하늘'],['purple','포도'],['lavender','라벤더'],['rose','장미'],['coral','산호'],['orange','살구'],['yellow','노랑'],['brown','갈색'],['gray','잿빛']];
 const REPEATS=[['none','반복 없음'],['weekly','매주'],['monthly','매월'],['yearly','매년']];
 const DEF_KINDS=()=>[{id:'birthday',icon:'🎂',name:'생일'},{id:'anniv',icon:'💐',name:'기념일'},{id:'travel',icon:'✈️',name:'여행'},{id:'meet',icon:'🍽️',name:'약속'},{id:'hospital',icon:'🏥',name:'병원'},{id:'vacation',icon:'🏖️',name:'휴가'}];
@@ -1371,7 +1373,7 @@ function settingsSheet(){
     ${cloudField()}
     ${field('화면 테마',`<select class="input" name="theme"><option value="system"${s.theme==='system'?' selected':''}>기기 설정 따라가기</option><option value="light"${s.theme==='light'?' selected':''}>라이트</option><option value="dark"${s.theme==='dark'?' selected':''}>다크</option></select>`)}
     ${field('전체 삭제',`<button type="button" class="btn sm danger" id="wipeBtn">모든 일정·기록·답 지우기</button>`,'백업하지 않았다면 복구할 수 없어요. 종류와 질문 설정은 남아요.')}
-    <div class="hint" style="margin-top:14px">일정 ${S.events.length}개 · 한 줄 기록 ${Object.keys(S.notes).length}개 · 일간 답 ${Object.keys(S.answers).length}개 · 날씨 ${Object.keys(S.weather).length}일 · 데이터는 이 기기 안에만 저장돼요.<br>저장 공간 사용 ${storageUse()} (브라우저 한도 약 5MB)</div>`;
+    <div class="hint" style="margin-top:14px">일정 ${S.events.length}개 · 한 줄 기록 ${Object.keys(S.notes).length}개 · 일간 답 ${Object.keys(S.answers).length}개 · 날씨 ${Object.keys(S.weather).length}일 · 데이터는 이 기기 안에만 저장돼요.<br>저장 공간 사용 ${storageUse()} (브라우저 한도 약 5MB)<br>앱 버전 ${APP_VERSION}</div>`;
   const form=openSheet('설정',body,{submitLabel:'저장',onSubmit:f=>{
     const rows=[...f.querySelectorAll('.krow')]; const kinds=[];
     for(const r of rows){ const name=r.querySelector('[data-k=name]').value.trim().slice(0,12); const icon=firstGrapheme(r.querySelector('[data-k=icon]').value)||'📌'; if(!name){ r.querySelector('[data-k=name]').focus(); return toast('종류 이름을 입력해 주세요') } kinds.push({id:r.dataset.id,icon,name}) }
@@ -1529,7 +1531,15 @@ S=load(); if(!S){ S=seed(); try{localStorage.setItem(KEY,JSON.stringify(S))}catc
 V=loadView();
 render();
 try{ if(localStorage.getItem(PENDING_KEY)&&cloudCfg().url) cloudQueue() }catch(e){}
-if('serviceWorker' in navigator){ try{ navigator.serviceWorker.register('sw.js').catch(()=>{}) }catch(e){} }
+// 새 버전 감지: sw.js가 바뀌면 안내를 띄우고, 누르면 새로고침해서 바로 적용한다
+if('serviceWorker' in navigator){ try{
+  navigator.serviceWorker.register('sw.js').then(reg=>{
+    try{ reg.update() }catch(e){}
+    reg.addEventListener('updatefound',()=>{ const nw=reg.installing; if(!nw) return; nw.addEventListener('statechange',()=>{ if(nw.state==='installed'&&navigator.serviceWorker.controller) showUpdateToast() }) });
+    document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ try{ reg.update() }catch(e){} } });
+  }).catch(()=>{});
+}catch(e){} }
+function showUpdateToast(){ const r=document.getElementById('toastRoot'); r.innerHTML=`<div class="toast">새 버전이 있어요<button type="button" id="reloadBtn">지금 적용</button></div>`; clearTimeout(toastTimer); r.querySelector('#reloadBtn').addEventListener('click',()=>location.reload()) }
 </script>
 </body>
 </html>
